@@ -1,0 +1,68 @@
+name: Build weknora-app arm64 (GHCR)
+
+# 专用流水线：在原生 arm64 runner 上构建 weknora-app 单架构镜像并推送 GHCR。
+# 触发方式：推送 app-v* 标签（如 app-v0.9.1），或在 GitHub 页面手动 workflow_dispatch。
+# 说明：与上游 docker-image.yml（v* 触发、Docker Hub 多架构）互不干扰。
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "app-v*"
+
+concurrency:
+  group: build-app-arm64-ghcr
+  cancel-in-progress: false
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build-app-arm64:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 90
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Login to GHCR
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Prepare version info
+        id: version
+        run: |
+          # 使用统一的版本管理脚本（与上游 CI 相同）
+          eval "$(./scripts/get_version.sh env)"
+          echo "version=$VERSION" >> $GITHUB_OUTPUT
+          echo "commit_id=$COMMIT_ID" >> $GITHUB_OUTPUT
+          echo "build_time=$BUILD_TIME" >> $GITHUB_OUTPUT
+          ./scripts/get_version.sh info
+
+      - name: Build and push weknora-app (linux/arm64)
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: docker/Dockerfile.app
+          platforms: linux/arm64
+          push: true
+          # 关闭 provenance 附加清单：生成单一平台 manifest，兼容目标服务器 Docker 20.10.24
+          provenance: false
+          build-args: |
+            VERSION_ARG=${{ steps.version.outputs.version }}
+            COMMIT_ID_ARG=${{ steps.version.outputs.commit_id }}
+            BUILD_TIME_ARG=${{ steps.version.outputs.build_time }}
+            WITH_ANYDOC=1
+          tags: ghcr.io/${{ github.repository_owner }}/weknora-app:${{ steps.version.outputs.version }}
+          cache-from: type=gha,scope=build-app-arm64
+          cache-to: type=gha,scope=build-app-arm64,mode=max
