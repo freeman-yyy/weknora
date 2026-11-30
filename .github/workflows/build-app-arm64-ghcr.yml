@@ -9,6 +9,8 @@ on:
   push:
     tags:
       - "app-v*"
+    branches:
+      - ci-app-arm64
 
 concurrency:
   group: build-app-arm64-ghcr
