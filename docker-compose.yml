@@ -1,6 +1,6 @@
 services:
   frontend:
-    image: wechatopenai/weknora-ui:${WEKNORA_VERSION:-latest}
+    image: wechatopenai/weknora-ui:v0.9.1.zm
     # Multi-stage Dockerfile builds dist inside the image (no host npm required).
     # Optional: NPM_REGISTRY=https://registry.npmmirror.com docker compose build frontend
     # VITE_FRONTEND_COMMIT: start_all.sh / make docker-build-frontend inject git;
@@ -30,6 +30,8 @@ services:
       # 无需重启容器或重建镜像（nginx 对 /branding.js 返回 no-cache）。
       # 不需要自定义品牌时可删除本挂载，使用镜像内置的默认配置（全空）。
       - ./deploy/branding.js:/usr/share/nginx/html/branding.js:ro
+      - ./deploy/zmjfzsk-logo.svg:/usr/share/nginx/html/zmjfzsk-logo.svg:ro
+      - ./deploy/jfzsk-logo.svg:/usr/share/nginx/html/jfzsk-logo.svg:ro
     # NOTE: If using a remote App backend, comment out or remove the depends_on
     # block below and set APP_HOST/APP_BACKEND_PORT/APP_SCHEME in your .env file.
     depends_on:
@@ -46,6 +48,7 @@ services:
       dockerfile: docker/Dockerfile.app
       args:
         - APK_MIRROR_ARG=${APK_MIRROR_ARG:-}
+        - GOPROXY_ARG=${GOPROXY_ARG:-}
         - WITH_ANYDOC=${WITH_ANYDOC:-1}
         # Build metadata shown on the system-info page. start_all.sh injects
         # these from git and the VERSION file; with a plain `docker compose
@@ -60,6 +63,9 @@ services:
     volumes:
       - data-files:/data/files
       - docreader-tmp:/tmp/docreader:ro
+      # 系统日志页共享卷：app 写 /data/logs/app.log（LOG_PATH），
+      # docreader 写 /data/logs/docreader.log，同卷跨容器可读。
+      - weknora-logs:/data/logs
       - ./config/config.yaml:/app/config/config.yaml
       # Docker 沙箱默认关闭（见 WEKNORA_SANDBOX_DOCKER_ENABLED）。需要本机 daemon 时
       # 同时设 true 并挂载实际 socket——这等同宿主机 root，仅私有化单机。
@@ -450,6 +456,7 @@ services:
       dockerfile: docker/Dockerfile.docreader
       args:
         - APT_MIRROR=${APT_MIRROR:-}
+        - PYPI_INDEX=${PYPI_INDEX:-}
         - PLAYWRIGHT_DOWNLOAD_HOST=${PLAYWRIGHT_DOWNLOAD_HOST:-}
         - PLAYWRIGHT_WEBKIT_DOWNLOAD_HOST=${PLAYWRIGHT_WEBKIT_DOWNLOAD_HOST:-}
         - VERSION_ARG=${DOCREADER_VERSION:-unknown}
@@ -465,10 +472,13 @@ services:
       - "50051"
     volumes:
       - docreader-tmp:/tmp/docreader
+      - weknora-logs:/data/logs
     environment:
       # ========== 基础 ==========
       - TZ=${TZ:-Asia/Shanghai}
       - LOG_LEVEL=${LOG_LEVEL:-}
+      # 日志落盘到共享卷，供系统管理页的"运行日志"跨容器读取（main.py 里加 handler）
+      - DOCREADER_LOG_PATH=${DOCREADER_LOG_PATH:-/data/logs/docreader.log}
       - DOCREADER_IMAGE_OUTPUT_DIR=/tmp/docreader
       - MAX_FILE_SIZE_MB=${MAX_FILE_SIZE_MB:-}
       # docreader 对外 HTTP 抓取的 SSRF 白名单（逗号分隔；与 app 共用同名变量）
@@ -726,9 +736,6 @@ services:
     restart: always
     networks:
       - WeKnora-network
-    profiles:
-      - neo4j
-      - full
 
   qdrant:
     image: qdrant/qdrant:v1.16.2
@@ -1116,6 +1123,7 @@ volumes:
   postgres-data:
   data-files:
   docreader-tmp:
+  weknora-logs:
   minio_data:
   neo4j-data:
   qdrant_data:

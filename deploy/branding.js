@@ -19,13 +19,13 @@
  * X-WeKnora-Signature 等技术标识不受影响）。
  */
 window.__BRANDING__ = {
-  APP_NAME: '',
-  APP_NAME_ZH: '',
-  APP_NAME_EN: '',
-  APP_TITLE: '',
+  APP_NAME: '中国中煤纪法知识库',
+  APP_NAME_ZH: '中国中煤纪法知识库',
+  APP_NAME_EN: 'China Coal Discipline & Law Knowledge Base',
+  APP_TITLE: '中国中煤纪法知识库',
   WEBSITE_URL: '',
-  LOGO_URL: '',
-  SIDEBAR_LOGO_URL: '',
+  LOGO_URL: '/zmjfzsk-logo.svg',
+  SIDEBAR_LOGO_URL: '/jfzsk-logo.svg'
 
   // 示例：替换为自有品牌（去掉注释并填写即可）
   // APP_NAME_ZH: '中国中煤纪法知识库',
